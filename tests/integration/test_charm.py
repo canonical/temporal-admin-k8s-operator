@@ -161,6 +161,12 @@ class TestDeployment:
 
         assert ops_test.model.applications[APP_NAME].status == "active"
 
+        # restoring temporal-host-info relation so cli uses the frontend port
+        await ops_test.model.integrate(
+            f"{SERVER_APP_NAME}:temporal-host-info", f"{APP_NAME}:temporal-host-info"
+        )
+        await ops_test.model.wait_for_idle(apps=[APP_NAME], status="active", timeout=600)
+
         action = (
             await ops_test.model.applications[APP_NAME]
             .units[0]
