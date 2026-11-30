@@ -101,7 +101,7 @@ class TestDeployment:
         await run_setup_schema_action(ops_test)
 
     async def test_openfga_relation(self, ops_test: OpsTest):
-        """Add OpenFGA relation and authorization model."""
+        """Add OpenFGA relation and authorization model, verify cli is denied without a token."""
         await ops_test.model.applications[SERVER_APP_NAME].set_config({"auth-enabled": "true"})
         await ops_test.model.deploy("openfga-k8s", channel="latest/edge")
         await ops_test.model.wait_for_idle(
@@ -161,7 +161,14 @@ class TestDeployment:
 
         assert ops_test.model.applications[APP_NAME].status == "active"
 
-        await run_cli_action(ops_test, namespace="integrations")
+        action = (
+            await ops_test.model.applications[APP_NAME]
+            .units[0]
+            .run_action("cli", args="operator namespace --namespace integrations create")
+        )
+        action_output = await action.wait()
+        assert action_output.status == "failed"
+        assert "Request unauthorized" in action_output.data["message"]
 
     async def test_remove_server(self, ops_test: OpsTest):
         """Admin charm goes to blocked state once relation with the server charm is removed."""
